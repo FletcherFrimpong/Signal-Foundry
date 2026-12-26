@@ -18,6 +18,7 @@ SignalFoundry connects to your SIEM or security tools, reads the incidents your 
 
 - [Walkthrough](#walkthrough)
 - [Quick start](#quick-start)
+- [Production](#production)
 - [Data sources](#data-sources)
 - [Team, roles and access](#team-roles-and-access)
 - [How the figures are calculated](#how-the-figures-are-calculated)
@@ -159,6 +160,17 @@ Open <http://localhost:3002>.
 4. **Invite your team.** Team → Invite teammate.
 
 For production, set `AUTH_SECRET` (see [Configuration](#configuration)) and serve the app over HTTPS.
+
+---
+
+## Production
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` runs `next start` without a port flag, so it serves on **port 3000** (Next.js's default), not the 3002 used by `npm run dev`. Pass a different port with `npm start -- -p 3002` or the `PORT` variable.
 
 ---
 
@@ -371,6 +383,9 @@ All routes require a session unless marked public. Permissions are checked on th
 | GET | `/api/audit` | Audit log | Administrator, Owner |
 | GET | `/api/dashboard` | All dashboard figures for a period | Viewer and above |
 | GET | `/api/alerts` | Alerts with filters | Viewer and above |
+| GET | `/api/metrics` | Cost metrics for a period (used by the executive report) | Viewer and above |
+| GET | `/api/edr-alerts` | Alerts by category for a timeframe, or filtered by time, severity and category | Viewer and above |
+| POST | `/api/edr-alerts` | Service actions: `clear-cache`, `get-status` | Administrator, Owner |
 | GET | `/api/data-status` | Where the figures come from | Viewer and above |
 | GET | `/api/settings` | Settings, secrets masked | Viewer and above |
 | POST | `/api/settings` | Save settings | Administrator, Owner |
@@ -404,7 +419,7 @@ SMTP_PASS=
 SMTP_FROM="SignalFoundry <noreply@example.com>"
 
 # Optional
-DEFENDER_WEBHOOK_SECRET=        # enables the incident webhook
+DEFENDER_WEBHOOK_SECRET=        # enables the incident webhook (SENTINEL_WEBHOOK_SECRET is also accepted)
 SF_DB_PATH=                     # where the SQLite file lives (default .data/signalfoundry.db)
 SF_MS_LOGIN_URL=                # Microsoft sovereign clouds
 SF_GRAPH_URL=
@@ -414,6 +429,12 @@ SF_CROWDSTRIKE_URL=             # CrowdStrike cloud not in the list
 
 If `AUTH_SECRET` is not set, one is generated and kept in `.data/.auth-secret`. That is fine for development; set it explicitly in production.
 
+The list above is the source of truth. `env.example` is older: it still lists `NEXT_PUBLIC_EDR_*`, `NEXT_PUBLIC_CROWDSTRIKE_*` and `NEXT_PUBLIC_MICROSOFT_*` variables that nothing reads. Integration credentials are entered in the app (Settings → Integrations), not through environment variables.
+
+**Never put a secret in a `NEXT_PUBLIC_*` variable.** Next.js builds those into the JavaScript sent to the browser.
+
+`EDR_PLATFORM`, `EDR_BASE_URL`, `EDR_API_KEY`, `CROWDSTRIKE_*` and `MICROSOFT_*` are read only by `src/lib/edr-config.ts` and `src/lib/secure-config.ts`, which are legacy: nothing in the app imports them, so setting these variables has no effect.
+
 ---
 
 ## Testing
@@ -422,7 +443,7 @@ If `AUTH_SECRET` is not set, one is generated and kept in `.data/.auth-secret`. 
 npm test
 ```
 
-57 tests cover the risk model, all eight connectors, alert storage and the role rules. Each connector is run against a local server that answers the way the vendor's API documentation describes, including rejected credentials.
+57 tests cover the risk model (19), all eight connectors (28), alert storage (5) and the role rules (5). `src/lib/pdf-export.test.ts` is a manual helper with no assertions and is not part of `npm test`. Each connector is run against a local server that answers the way the vendor's API documentation describes, including rejected credentials.
 
 The interface was also checked end to end in a browser: sign-in, sign-up, invitations, every role's restrictions, every screen and filter, the settings preview, connecting, testing, syncing and disconnecting all eight integrations, the access policy and the audit log.
 
@@ -436,6 +457,10 @@ The interface was also checked end to end in a browser: sign-in, sign-up, invita
 - **No single sign-on or multi-factor sign-in yet.** Authentication is username and password.
 - **Vendor logos** in the Integrations screen are trademarks of their owners and are used only to identify each integration; see `public/logos/NOTICE.md`.
 
+## Older design notes
+
+The Markdown files at the root (`AZURE_SENTINEL_INTEGRATION.md`, `QBER_IMPLEMENTATION_SUMMARY.md`, `PDF_EXPORT_*.md`, `SECURITY_BEST_PRACTICES.md`, `TYPESCRIPT_STRICT_MODE.md`) are older design notes; this README describes the app as it is now.
+
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
